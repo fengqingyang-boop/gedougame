@@ -160,7 +160,7 @@
             <button id="restartBtn">重新开始</button>
         </div>
         <div id="controls">
-            移动: A/D | 跳跃: 空格 | 出拳: 左键 | 踢腿: 右键 | 重拳: 左右键同时按 | 冲击波: Q | 后退防御
+            你控制红色小人 | 移动: A/D | 跳跃: 空格 | 出拳: 左键 | 踢腿: 右键 | 重拳: 左右键同时按 | 冲击波: Q | 后退防御
         </div>
     </div>
 
@@ -177,6 +177,154 @@
         const mouseButtons = { left: false, right: false };
         let gameOver = false;
         let winner = '';
+
+        class AIController {
+            constructor(player, opponent) {
+                this.player = player;
+                this.opponent = opponent;
+                this.actionTimer = 0;
+                this.currentAction = null;
+                this.actionDuration = 0;
+            }
+
+            update() {
+                if (gameOver) return;
+
+                if (this.player.attackCooldown > 0 || this.player.attacking) return;
+
+                this.actionTimer--;
+                if (this.actionTimer <= 0) {
+                    this.decideAction();
+                }
+
+                this.executeAction();
+            }
+
+            decideAction() {
+                const distance = Math.abs(this.player.x - this.opponent.x);
+                const healthPercent = this.player.health / MAX_HEALTH;
+                const opponentHealthPercent = this.opponent.health / MAX_HEALTH;
+
+                this.actionTimer = Math.random() * 30 + 20;
+
+                if (distance > 150) {
+                    if (this.opponent.x > this.player.x) {
+                        this.currentAction = 'moveRight';
+                    } else {
+                        this.currentAction = 'moveLeft';
+                    }
+                } else if (distance > 80 && distance <= 150) {
+                    const rand = Math.random();
+                    if (rand < 0.3) {
+                        this.currentAction = 'shockwave';
+                    } else if (rand < 0.6) {
+                        if (this.opponent.x > this.player.x) {
+                            this.currentAction = 'moveRight';
+                        } else {
+                            this.currentAction = 'moveLeft';
+                        }
+                    } else {
+                        if (this.opponent.x > this.player.x) {
+                            this.currentAction = 'moveLeft';
+                        } else {
+                            this.currentAction = 'moveRight';
+                        }
+                    }
+                } else {
+                    const rand = Math.random();
+                    if (healthPercent < 0.4 && rand < 0.4) {
+                        if (this.opponent.x > this.player.x) {
+                            this.currentAction = 'defendLeft';
+                        } else {
+                            this.currentAction = 'defendRight';
+                        }
+                    } else if (rand < 0.3) {
+                        this.currentAction = 'punch';
+                    } else if (rand < 0.55) {
+                        this.currentAction = 'kick';
+                    } else if (rand < 0.7) {
+                        this.currentAction = 'heavy';
+                    } else if (rand < 0.85) {
+                        this.currentAction = 'shockwave';
+                    } else {
+                        this.currentAction = 'jump';
+                    }
+                }
+            }
+
+            executeAction() {
+                if (!this.currentAction) return;
+
+                this.player.vx = 0;
+                this.player.isDefending = false;
+
+                const opponentDir = this.opponent.x > this.player.x ? 1 : -1;
+
+                switch (this.currentAction) {
+                    case 'moveLeft':
+                        this.player.vx = -4;
+                        this.player.facing = opponentDir;
+                        break;
+                    case 'moveRight':
+                        this.player.vx = 4;
+                        this.player.facing = opponentDir;
+                        break;
+                    case 'defendLeft':
+                        if (opponentDir === 1) {
+                            this.player.isDefending = true;
+                        } else {
+                            this.player.vx = -4;
+                            this.player.facing = -1;
+                        }
+                        break;
+                    case 'defendRight':
+                        if (opponentDir === -1) {
+                            this.player.isDefending = true;
+                        } else {
+                            this.player.vx = 4;
+                            this.player.facing = 1;
+                        }
+                        break;
+                    case 'punch':
+                        this.player.facing = opponentDir;
+                        this.player.attacking = true;
+                        this.player.attackType = 'punch';
+                        this.player.attackTimer = 15;
+                        this.player.attackCooldown = 20;
+                        this.currentAction = null;
+                        break;
+                    case 'kick':
+                        this.player.facing = opponentDir;
+                        this.player.attacking = true;
+                        this.player.attackType = 'kick';
+                        this.player.attackTimer = 18;
+                        this.player.attackCooldown = 25;
+                        this.currentAction = null;
+                        break;
+                    case 'heavy':
+                        this.player.facing = opponentDir;
+                        this.player.attacking = true;
+                        this.player.attackType = 'heavy';
+                        this.player.attackTimer = 20;
+                        this.player.attackCooldown = 40;
+                        this.currentAction = null;
+                        break;
+                    case 'shockwave':
+                        this.player.facing = opponentDir;
+                        this.player.fireShockwave();
+                        this.player.attackCooldown = 30;
+                        this.currentAction = null;
+                        break;
+                    case 'jump':
+                        if (!this.player.isJumping) {
+                            this.player.vy = -15;
+                            this.player.isJumping = true;
+                        }
+                        this.currentAction = null;
+                        break;
+                }
+            }
+        }
 
         class Player {
             constructor(x, name, color, isPlayer1) {
@@ -257,6 +405,9 @@
                             this.facing = 1;
                         }
                     }
+                }
+
+                if (this.x + this.width > opponent.x && this.x < opponent.x + opponent.width) {
                 }
 
                 this.x += this.vx;
@@ -442,11 +593,12 @@
             }
         }
 
-        let player1, player2;
+        let player1, player2, aiController;
 
         function initGame() {
             player1 = new Player(150, '玩家1', '#e94560', true);
             player2 = new Player(750, '玩家2', '#00d9ff', false);
+            aiController = new AIController(player2, player1);
             gameOver = false;
             document.getElementById('gameOver').style.display = 'none';
             player1.updateHealthUI();
@@ -570,6 +722,7 @@
             drawBackground();
             
             player1.update(player2);
+            aiController.update();
             player2.update(player1);
             
             checkMeleeAttacks();
@@ -592,39 +745,32 @@
         canvas.addEventListener('mousedown', (e) => {
             if (gameOver) return;
             
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            
-            const isLeftSide = x < canvas.width / 2;
-            const player = isLeftSide ? player1 : player2;
-            
-            if (player.attackCooldown > 0 || player.attacking) return;
+            if (player1.attackCooldown > 0 || player1.attacking) return;
 
             if (e.button === 0) {
-                player.leftAttackPressed = true;
+                player1.leftAttackPressed = true;
             } else if (e.button === 2) {
-                player.rightAttackPressed = true;
+                player1.rightAttackPressed = true;
             }
 
-            if (player.leftAttackPressed && player.rightAttackPressed) {
-                player.attacking = true;
-                player.attackType = 'heavy';
-                player.attackTimer = 20;
-                player.attackCooldown = 40;
-                player.heavyAttackTimer = 30;
-                player.leftAttackPressed = false;
-                player.rightAttackPressed = false;
+            if (player1.leftAttackPressed && player1.rightAttackPressed) {
+                player1.attacking = true;
+                player1.attackType = 'heavy';
+                player1.attackTimer = 20;
+                player1.attackCooldown = 40;
+                player1.heavyAttackTimer = 30;
+                player1.leftAttackPressed = false;
+                player1.rightAttackPressed = false;
             } else if (e.button === 0) {
-                player.attacking = true;
-                player.attackType = 'punch';
-                player.attackTimer = 15;
-                player.attackCooldown = 20;
+                player1.attacking = true;
+                player1.attackType = 'punch';
+                player1.attackTimer = 15;
+                player1.attackCooldown = 20;
             } else if (e.button === 2) {
-                player.attacking = true;
-                player.attackType = 'kick';
-                player.attackTimer = 18;
-                player.attackCooldown = 25;
+                player1.attacking = true;
+                player1.attackType = 'kick';
+                player1.attackTimer = 18;
+                player1.attackCooldown = 25;
             }
         });
 
