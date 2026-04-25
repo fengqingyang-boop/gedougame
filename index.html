@@ -388,23 +388,6 @@
                             this.facing = 1;
                         }
                     }
-                } else {
-                    if (keys['ArrowLeft']) {
-                        if (opponentDir === 1) {
-                            this.isDefending = true;
-                        } else {
-                            this.vx = -5;
-                            this.facing = -1;
-                        }
-                    }
-                    if (keys['ArrowRight']) {
-                        if (opponentDir === -1) {
-                            this.isDefending = true;
-                        } else {
-                            this.vx = 5;
-                            this.facing = 1;
-                        }
-                    }
                 }
 
                 if (this.x + this.width > opponent.x && this.x < opponent.x + opponent.width) {
@@ -437,19 +420,6 @@
                         }
                     }
                     if (keys[' ']) {
-                        if (!this.isJumping) {
-                            this.vy = -15;
-                            this.isJumping = true;
-                        }
-                    }
-                } else {
-                    if (keys['p'] || keys['P']) {
-                        if (this.attackCooldown === 0 && !this.attacking) {
-                            this.fireShockwave();
-                            this.attackCooldown = 30;
-                        }
-                    }
-                    if (keys['ArrowUp']) {
                         if (!this.isJumping) {
                             this.vy = -15;
                             this.isJumping = true;
